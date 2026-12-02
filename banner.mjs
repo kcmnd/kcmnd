@@ -6,6 +6,8 @@ const HS = H * 1.5;        // banner px per unit of the site's h-fractions
 const K = HS / 900;        // site px (≈900px-tall viewport) → banner px
 const S = 0.58;            // car / camp scale
 const CAPTION = true;      // set false for a pure image
+const NOTE = true;   // theme-switch hint, bottom right
+const FONT = `font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace"`;
 const TAU = Math.PI * 2;
 const r1 = n => Math.round(n * 10) / 10, r3 = n => Math.round(n * 1000) / 1000;
 
@@ -197,7 +199,7 @@ function build(night) {
     const acc = ink('#965832', '#e5b780'), mut = ink('#645344', '#bcb5ad');
     const font = `font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace"`;
     o += `<rect x="40" y="37" width="5" height="5" fill="${acc}"/>`
-      + `<text x="55" y="43" ${font} font-size="12" letter-spacing="2" fill="${acc}">KC / BETWEEN TWO HORIZONS</text>`
+      + `<text x="55" y="43" ${font} font-size="12" letter-spacing="2" fill="${acc}">kcmnd</text>`
       + `<text x="40" y="64" ${font} font-size="10.5" letter-spacing="1.6" fill="${mut}">${ink('DESERT / DAYLIGHT', 'DESERT / AFTER DARK')}</text>`;
   }
 
@@ -245,6 +247,13 @@ function build(night) {
         + `<animate attributeName="opacity" from=".25" to="0" ${b}/></ellipse>`;
     }
     o += `<g>${dust}<g transform="scale(${S})">${car(true)}</g><animateMotion dur="48s" ${loop} rotate="auto" path="M${pts(route)}"/></g>`;
+  }
+
+  // Theme hint: each banner points to the other one.
+  if (NOTE) {
+    o += `<text x="${W - 40}" y="${H - 22}" text-anchor="end" ${FONT} font-size="11.5" letter-spacing="1.6" `
+      + `fill="${ink('#30261f', '#ece4d4')}" fill-opacity=".75">`
+      + `${ink('SWITCH TO DARK MODE FOR THE NIGHT VERSION', 'SWITCH TO LIGHT MODE FOR THE DAY VERSION')}</text>`;
   }
 
   const label = night ? 'Desert at night: a parked Pathfinder with its liftgate up beside a campfire'
