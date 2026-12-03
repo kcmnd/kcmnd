@@ -1,4 +1,4 @@
-// node banner.mjs  →  banner-day.svg, banner-night.svg
+// node banner.mjs  →  banner-day.svg, banner-night.svg, portfolio-banner.svg
 import { writeFileSync } from 'node:fs';
 
 const W = 1200, H = 320;
@@ -32,13 +32,13 @@ const stop = ([o, c]) => c.length === 9
   : `<stop offset="${o}" stop-color="${c}"/>`;
 const pts = arr => arr.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' ');
 
-function build(night) {
+function buildScene(night, idPrefix = '') {
   const P = palettes[night ? 'night' : 'day'];
   const ink = (d, n) => (night ? n : d);
   const loop = 'repeatCount="indefinite"';
   const defs = []; let uid = 0;
   const grad = (tag, attrs, stops) => {
-    const id = `g${uid++}`;
+    const id = `${idPrefix}g${uid++}`;
     defs.push(`<${tag} id="${id}" ${attrs}>${stops.map(stop).join('')}</${tag}>`);
     return `url(#${id})`;
   };
@@ -189,8 +189,9 @@ function build(night) {
     }
     // Crescent via mask: a real cutout instead of painting a sky-colored disc over the moon.
     const mr = sr * .6;
-    defs.push(`<mask id="moon"><circle cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(mr)}" fill="#fff"/><circle cx="${r1(sx + mr * .43)}" cy="${r1(sy - mr * .32)}" r="${r1(mr)}" fill="#000"/></mask>`);
-    o += `<circle cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(mr)}" fill="#e9ddc3" mask="url(#moon)"/>`;
+    const moon = `${idPrefix}moon`;
+    defs.push(`<mask id="${moon}"><circle cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(mr)}" fill="#fff"/><circle cx="${r1(sx + mr * .43)}" cy="${r1(sy - mr * .32)}" r="${r1(mr)}" fill="#000"/></mask>`);
+    o += `<circle cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(mr)}" fill="#e9ddc3" mask="url(#${moon})"/>`;
   } else {
     const haze = grad('radialGradient', `gradientUnits="userSpaceOnUse" cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(sr * 2.2)}"`, [[.136,'#fff1bd80'],[1,'#fff1bd00']]);
     o += `<circle cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(sr * 2.2)}" fill="${haze}"/><circle cx="${r1(sx)}" cy="${r1(sy)}" r="${sr}" fill="#f7eac8"/>`;
@@ -208,9 +209,10 @@ function build(night) {
     const crest = [];
     for (let x = 0; x <= W; x += 6) crest.push([x, ridge(x, j)]);
     const d = `M0 ${H} L${pts(crest)} L${W} ${H}Z`;
-    defs.push(`<clipPath id="d${j}"><path d="${d}"/></clipPath>`);
+    const dune = `${idPrefix}d${j}`;
+    defs.push(`<clipPath id="${dune}"><path d="${d}"/></clipPath>`);
     const top = H * .44 + (duneDefs[j][0] - .09 - .69) * HS;
-    o += `<path d="${d}" fill="${lin(0, r1(top), 0, H, [[0, P.dunes[j][0]], [1, P.dunes[j][1]]])}"/><g clip-path="url(#d${j})">`;
+    o += `<path d="${d}" fill="${lin(0, r1(top), 0, H, [[0, P.dunes[j][0]], [1, P.dunes[j][1]]])}"/><g clip-path="url(#${dune})">`;
     for (let i = 1; i <= 12; i++) {
       const gap = (i * i * .56 + 2) * K, line = [];
       for (let x = -8; x <= W + 8; x += 16) {
@@ -256,14 +258,36 @@ function build(night) {
       + `${ink('SWITCH TO DARK MODE FOR THE NIGHT VERSION', 'SWITCH TO LIGHT MODE FOR THE DAY VERSION')}</text>`;
   }
 
+  return { defs: defs.join(''), art: o };
+}
+
+function wrapSvg(label, defs, art, css = '') {
+  const style = '.tw{animation:tw 5s ease-in-out infinite}@keyframes tw{50%{opacity:.2}}@media (prefers-reduced-motion:reduce){.tw{animation:none}}';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}">`
+    + `<title>${label}</title><style>${style}${css}</style><defs><clipPath id="frame"><rect width="${W}" height="${H}" rx="12"/></clipPath>${defs}</defs>`
+    + `<g clip-path="url(#frame)">${art}</g></svg>`;
+}
+
+function build(night) {
   const label = night ? 'Desert at night: a parked Pathfinder with its liftgate up beside a campfire'
                       : 'Desert in daylight: a Pathfinder driving along the dunes';
-  const style = '<style>.tw{animation:tw 5s ease-in-out infinite}@keyframes tw{50%{opacity:.2}}@media (prefers-reduced-motion:reduce){.tw{animation:none}}</style>';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}">`
-    + `<title>${label}</title>${style}<defs><clipPath id="frame"><rect width="${W}" height="${H}" rx="12"/></clipPath>${defs.join('')}</defs>`
-    + `<g clip-path="url(#frame)">${o}</g></svg>`;
+  const { defs, art } = buildScene(night);
+  return wrapSvg(label, defs, art);
+}
+
+function buildPortfolioBanner() {
+  const url = 'https://kcmnd.github.io/';
+  const day = buildScene(false, 'day-');
+  const night = buildScene(true, 'night-');
+  const theme = '.night{display:none}@media(prefers-color-scheme:dark){.day{display:none}.night{display:inline}}';
+  const link = `<a href="${url}" aria-label="Visit my portfolio"><g class="day">${day.art}</g><g class="night">${night.art}</g></a>`;
+  // GitHub opens standalone images in a new tab. The redirect runs only when the SVG is opened as a document.
+  const redirect = '<foreignObject width="1" height="1"><div xmlns="http://www.w3.org/1999/xhtml">'
+    + `<meta http-equiv="refresh" content="0;url=${url}"/></div></foreignObject>`;
+  return wrapSvg('A Pathfinder in the desert, between two horizons', day.defs + night.defs, link + redirect, theme);
 }
 
 writeFileSync('banner-day.svg', build(false));
 writeFileSync('banner-night.svg', build(true));
-console.log('wrote banner-day.svg, banner-night.svg');
+writeFileSync('portfolio-banner.svg', buildPortfolioBanner());
+console.log('wrote banner-day.svg, banner-night.svg, portfolio-banner.svg');
